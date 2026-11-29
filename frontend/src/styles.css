@@ -41,13 +41,14 @@ code, .metric-value, .data-value strong, .timestamp, .event-reason, .event-time,
 .sidebar { position: sticky; top: 0; align-self: flex-start; width: 248px; height: 100vh; padding: 28px 18px 18px; color: #dce8f4; background: var(--ink); display: flex; flex-direction: column; }
 .brand-lockup { display: flex; align-items: center; gap: 11px; padding: 0 10px 34px; }
 .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; color: #9de8da; background: rgba(11, 168, 138, 0.16); border: 1px solid rgba(157, 232, 218, 0.25); border-radius: 7px; }
-.brand-lockup strong, .brand-lockup span { display: block; }
+.brand-lockup strong, .brand-lockup span, .brand-lockup small { display: block; }
 .brand-lockup strong { font-size: 15px; letter-spacing: -0.02em; }
 .brand-lockup span { margin-top: 3px; color: #7891ab; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+.brand-lockup small { margin-top: 7px; color: #4f718e; font-family: "Fira Code", monospace; font-size: 8px; letter-spacing: 0.06em; text-transform: uppercase; }
 .rail-section { padding: 0 4px; }
 .rail-label, .sidebar-footer span { display: block; padding: 0 10px 10px; color: #6e86a0; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
 .rail-nav { display: grid; gap: 4px; }
-.rail-link { display: flex; align-items: center; gap: 11px; min-height: 42px; padding: 0 11px; color: #91a5ba; border: 1px solid transparent; border-radius: 5px; font-size: 13px; text-decoration: none; transition: 180ms ease; }
+.rail-link { display: flex; align-items: center; gap: 11px; min-height: 42px; padding: 0 11px; color: #91a5ba; background: transparent; border: 1px solid transparent; border-radius: 5px; font-size: 13px; text-align: left; text-decoration: none; transition: 180ms ease; }
 .rail-link:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
 .rail-link.active { color: #fff; background: #1c3450; border-color: #294967; }
 .rail-link.active svg { color: #75dec8; }
@@ -82,6 +83,8 @@ h3 { margin: 3px 0 0; color: var(--ink); font-size: 15px; letter-spacing: -0.02e
 .demo-banner { color: #765015; background: var(--amber-soft); border: 1px solid #f0d59d; }
 .demo-banner strong { margin-right: 3px; font-size: 10px; letter-spacing: 0.1em; }
 .error-banner { color: #8c3f34; background: var(--coral-soft); border: 1px solid #f3c7be; }
+.scenario-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 17px; padding: 11px 13px; color: #2c5e75; background: #eaf4f9; border: 1px solid #c5dfeb; border-radius: 5px; font-size: 12px; }
+.scenario-banner strong { margin-right: 3px; color: #2d6d8a; font-size: 10px; letter-spacing: 0.1em; }
 
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 17px; }
 .metric-card { min-height: 133px; padding: 17px 18px 15px; background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--blue); box-shadow: var(--shadow); }
@@ -190,6 +193,14 @@ select { height: 34px; padding: 0 28px 0 9px; color: var(--ink); background: #fb
 .event-reason { overflow: hidden; color: #9c6c1d; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .event-time { color: var(--muted-2); font-size: 9px; text-align: right; white-space: nowrap; }
 .event-chevron { color: #a2b3c4; }
+.event-inspection { margin-top: 18px; padding: 16px; background: #f8fafc; border: 1px solid var(--line); border-radius: 5px; }
+.event-inspection-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.event-inspection-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 13px; }
+.event-inspection-grid div { min-width: 0; padding: 9px; background: var(--paper); border: 1px solid #e5ebf1; }
+.event-inspection-grid span, .event-inspection-grid strong { display: block; }
+.event-inspection-grid span { color: var(--muted-2); font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; }
+.event-inspection-grid strong { overflow: hidden; margin-top: 5px; color: var(--ink-2); font-family: "Fira Code", monospace; font-size: 10px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.event-inspection-copy { margin: 13px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
 
 .vehicle-layout { display: grid; grid-template-columns: minmax(270px, 0.75fr) minmax(0, 1.25fr); gap: 17px; margin-top: 17px; }
 .vehicle-panel, .inspection-panel { min-height: 278px; padding: 21px; }
@@ -255,6 +266,7 @@ select { height: 34px; padding: 0 28px 0 9px; color: var(--ink); background: #fb
   .decision-core { grid-template-columns: auto auto auto; align-items: center; }
   .decision-reason { max-width: 230px; text-align: left; }
   .decision-arrow { transform: rotate(90deg); }
+  .event-inspection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 600px) {
@@ -269,6 +281,7 @@ select { height: 34px; padding: 0 28px 0 9px; color: var(--ink); background: #fb
   .inspection-location { flex-direction: column; }
   .inspection-updated { min-height: 54px; }
   .inspection-sensors { grid-template-columns: repeat(2, 1fr); }
+  .event-inspection-grid { grid-template-columns: 1fr; }
   .inspection-footer, .page-footer { align-items: flex-start; flex-direction: column; }
   .page-footer { gap: 5px; }
 }

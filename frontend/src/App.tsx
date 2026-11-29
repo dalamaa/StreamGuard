@@ -8,6 +8,7 @@ import {
   Clock3,
   Database,
   Droplet,
+  FlaskConical,
   Gauge,
   History,
   Info,
@@ -53,6 +54,20 @@ const FEED_LABELS: Record<EventKind, string> = {
   historical: "Historical",
 }
 
+type View = "overview" | "events" | "vehicles"
+
+const VIEW_META: Record<View, { label: string; eyebrow: string; title: string }> = {
+  overview: { label: "Overview", eyebrow: "Fleet operations / data assurance", title: "Telemetry you can trust." },
+  events: { label: "Event stream", eyebrow: "Live decisions / explainable output", title: "Every decision, accounted for." },
+  vehicles: { label: "Vehicles", eyebrow: "Fleet context / vehicle inspection", title: "Know the state behind the signal." },
+}
+
+const VIEW_ICONS: Record<View, React.ReactNode> = {
+  overview: <Activity size={16} />,
+  events: <Radio size={16} />,
+  vehicles: <Truck size={16} />,
+}
+
 function numberValue(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null
 }
@@ -92,12 +107,29 @@ function statusTone(event: NormalizedEvent | null | undefined): string {
   return "raw"
 }
 
+function eventDescription(event: NormalizedEvent): string {
+  return event.kind === "raw"
+    ? "Raw observation received; output correlation is shown when available."
+    : event.explanation
+}
+
+function matchedOutput(raw: NormalizedEvent | null | undefined, events: NormalizedEvent[]): NormalizedEvent | null {
+  if (!raw || raw.timestamp === null) return null
+  const candidates = events.filter((event) => event.kind !== "raw" && event.vehicleId === raw.vehicleId && event.timestamp === raw.timestamp)
+  const telemetry = candidates.filter((event) => event.eventType === "TELEMETRY")
+  const pool = telemetry.length ? telemetry : candidates
+  const unique = [...new Map(pool.map((event) => [event.id, event])).values()]
+  return unique.length === 1 ? unique[0] : null
+}
+
 function App() {
+  const [activeView, setActiveView] = useState<View>("overview")
   const [health, setHealth] = useState<Health | null>(null)
   const [stats, setStats] = useState<Stats>(EMPTY_STATS)
   const [events, setEvents] = useState<Record<EventKind, NormalizedEvent[]>>(EMPTY_EVENTS)
   const [vehicles, setVehicles] = useState<VehicleSnapshot[]>([])
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null)
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
   const [activeFeed, setActiveFeed] = useState<EventKind>("raw")
   const [search, setSearch] = useState("")
   const [connection, setConnection] = useState<"loading" | "connected" | "disconnected" | "error">("loading")
@@ -147,14 +179,17 @@ function App() {
   const allEvents = useMemo(() => Object.values(events).flat().sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)), [events])
   const selectedVehicle = vehicles.find((vehicle) => vehicle.vehicleId === selectedVehicleId) || null
   const selectedEvents = allEvents.filter((event) => event.vehicleId === selectedVehicleId)
+  const selectedEvent = allEvents.find((event) => event.id === selectedEventId) || null
   const filteredFeed = events[activeFeed].filter((event) => {
     const needle = search.trim().toLowerCase()
     return !needle || event.vehicleId.toLowerCase().includes(needle) || event.reasonCodes.join(" ").toLowerCase().includes(needle)
   })
   const sourceMode = health?.mode === "demo" ? "demo" : "live"
-  const latestReview = selectedVehicle?.latestReview
   const latestRaw = selectedVehicle?.latestRaw
   const latestTrusted = selectedVehicle?.latestTrusted
+  const latestDecision = matchedOutput(latestRaw, selectedEvents)
+  const controlledScenarioMode = sourceMode === "live" && vehicles.some((vehicle) => vehicle.vehicleId.startsWith("demo-"))
+  const viewMeta = VIEW_META[activeView]
 
   return (
     <div className="app-shell">
@@ -162,15 +197,13 @@ function App() {
       <aside className="sidebar" aria-label="Primary navigation">
         <div className="brand-lockup">
           <div className="brand-mark" aria-hidden="true"><ShieldCheck size={20} strokeWidth={2.2} /></div>
-          <div><strong>StreamGuard</strong><span>mobility assurance</span></div>
+          <div><strong>StreamGuard</strong><span>mobility assurance</span><small>telemetry trust layer</small></div>
         </div>
 
         <div className="rail-section">
           <span className="rail-label">Workspace</span>
           <nav className="rail-nav">
-            <a className="rail-link active" href="#overview"><Activity size={16} />Overview</a>
-            <a className="rail-link" href="#event-stream"><Radio size={16} />Event stream</a>
-            <a className="rail-link" href="#vehicles"><Truck size={16} />Vehicles</a>
+            {(Object.keys(VIEW_META) as View[]).map((view) => <button key={view} type="button" className={`rail-link ${activeView === view ? "active" : ""}`} aria-current={activeView === view ? "page" : undefined} onClick={() => setActiveView(view)}>{VIEW_ICONS[view]}{VIEW_META[view].label}</button>)}
           </nav>
         </div>
 
@@ -190,8 +223,8 @@ function App() {
       <main id="main-content" className="main-content">
         <header className="topbar">
           <div>
-            <p className="eyebrow">Fleet operations / data assurance</p>
-            <h1>Telemetry you can trust.</h1>
+            <p className="eyebrow">{viewMeta.eyebrow}</p>
+            <h1>{viewMeta.title}</h1>
           </div>
           <div className="topbar-actions">
             <div className={`source-pill ${sourceMode}`} role="status" aria-live="polite">
@@ -211,47 +244,54 @@ function App() {
           <div className="error-banner"><WifiOff size={16} /><span>{error}. Start the bridge or check its server-side Kafka connection.</span></div>
         )}
 
-        <section className="metric-grid" aria-label="Fleet assurance summary">
-          <MetricCard icon={<Database size={17} />} label="Events processed" value={stats.totalEventsProcessed.toLocaleString()} detail="raw observations ingested" tone="blue" />
-          <MetricCard icon={<ShieldCheck size={17} />} label="Trusted telemetry" value={`${stats.trustedEventPercentage.toFixed(1)}%`} detail={`${stats.trustedEventCount.toLocaleString()} cleared observations`} tone="teal" />
-          <MetricCard icon={<AlertTriangle size={17} />} label="Needs review" value={stats.eventsRequiringReview.toLocaleString()} detail="explicit reasons attached" tone="amber" />
-          <MetricCard icon={<History size={17} />} label="Historical" value={stats.historicalEventCount.toLocaleString()} detail="duplicates + delayed events" tone="slate" />
-        </section>
+        {controlledScenarioMode && (
+          <div className="scenario-banner"><FlaskConical size={16} /><span><strong>CONTROLLED LIVE INPUTS</strong> — `demo-*` vehicle IDs are synthetic test inputs processed through live Condense and Kafka, not frontend fixtures.</span></div>
+        )}
 
-        <section id="overview" className="panel trust-stage" aria-labelledby="trust-stage-heading">
+        {activeView === "overview" && <>
+          <section className="metric-grid" aria-label="Fleet assurance summary">
+            <MetricCard icon={<Database size={17} />} label="Events processed" value={stats.totalEventsProcessed.toLocaleString()} detail="raw observations ingested" tone="blue" />
+            <MetricCard icon={<ShieldCheck size={17} />} label="Trusted output rate" value={`${stats.trustedEventPercentage.toFixed(1)}%`} detail={`${stats.trustedEventCount.toLocaleString()} of ${stats.classifiedEventCount.toLocaleString()} classified output records`} tone="teal" />
+            <MetricCard icon={<AlertTriangle size={17} />} label="Needs review" value={stats.eventsRequiringReview.toLocaleString()} detail="observed output records with reasons" tone="amber" />
+            <MetricCard icon={<History size={17} />} label="Historical" value={stats.historicalEventCount.toLocaleString()} detail="duplicates + delayed events" tone="slate" />
+          </section>
+
+          <section className="panel trust-stage" aria-labelledby="trust-stage-heading">
           <div className="section-header">
             <div><p className="section-kicker">Decision surface</p><h2 id="trust-stage-heading">Raw signal → trusted state</h2><p className="section-copy">See the observation that arrived, the decision StreamGuard made, and the state operators can act on.</p></div>
             <div className="vehicle-select-wrap"><label htmlFor="vehicle-select">Inspect vehicle</label><select id="vehicle-select" value={selectedVehicleId || ""} onChange={(event) => setSelectedVehicleId(event.target.value || null)}><option value="">Select a vehicle</option>{vehicles.map((vehicle) => <option key={vehicle.vehicleId} value={vehicle.vehicleId}>{vehicle.vehicleId}</option>)}</select></div>
           </div>
           <div className="trust-grid">
             <SnapshotCard variant="raw" event={latestRaw} />
-            <DecisionSpine event={latestReview} />
+            <DecisionSpine event={latestDecision} hasRaw={Boolean(latestRaw)} />
             <SnapshotCard variant="trusted" event={latestTrusted} />
           </div>
-        </section>
+          </section>
 
-        <section className="analysis-grid">
+          <section className="analysis-grid">
           <section className="panel status-panel" aria-labelledby="status-heading">
             <div className="section-header compact"><div><p className="section-kicker">Output mix</p><h2 id="status-heading">Where the data landed</h2></div><span className="tiny-note">classified outputs</span></div>
             <OutcomeBar stats={stats} />
             <div className="outcome-legend"><LegendItem label="Trusted" value={stats.trustedEventCount} tone="teal" /><LegendItem label="Review" value={stats.eventsRequiringReview} tone="amber" /><LegendItem label="Historical" value={stats.historicalEventCount} tone="slate" /></div>
-            <div className="chart-note"><Info size={14} />Percentage is calculated from observed classified outputs, not simulated totals.</div>
+            <div className="chart-note"><Info size={14} />Trusted percentage uses observed classified output records, not unique inputs or frontend fixtures.</div>
           </section>
           <section className="panel signal-panel" aria-labelledby="signal-heading">
             <div className="section-header compact"><div><p className="section-kicker">Vehicle telemetry</p><h2 id="signal-heading">Signal consistency</h2></div><span className="tiny-note">{selectedVehicleId || "No vehicle selected"}</span></div>
             <TelemetryChart events={selectedEvents} />
           </section>
-        </section>
+          </section>
+        </>}
 
-        <section id="event-stream" className="panel feed-panel" aria-labelledby="feed-heading">
+        {activeView === "events" && <section className="panel feed-panel view-panel" aria-labelledby="feed-heading">
           <div className="section-header feed-header"><div><p className="section-kicker">Live event stream</p><h2 id="feed-heading">Every decision stays explainable</h2><p className="section-copy">Raw observations remain visible beside the outputs they produced.</p></div><div className="feed-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filter vehicle or reason" aria-label="Filter events" /></div></div>
           <div className="feed-tabs" role="tablist" aria-label="Event feeds">{(Object.keys(FEED_LABELS) as EventKind[]).map((kind) => <button key={kind} role="tab" aria-selected={activeFeed === kind} className={`feed-tab ${activeFeed === kind ? "selected" : ""}`} onClick={() => setActiveFeed(kind)}>{FEED_LABELS[kind]}<span>{events[kind].length}</span></button>)}</div>
           <div className="event-list" role="tabpanel">
-            {filteredFeed.length === 0 ? <EmptyState title={connection === "loading" ? "Connecting to the bridge" : "No events in this lane"} detail={connection === "loading" ? "The first observation will appear here." : "Try another feed or clear the filter."} /> : filteredFeed.slice(0, 10).map((event) => <EventRow key={`${event.kind}-${event.id}`} event={event} onSelect={() => setSelectedVehicleId(event.vehicleId)} />)}
+            {filteredFeed.length === 0 ? <EmptyState title={connection === "loading" ? "Connecting to the bridge" : "No events in this lane"} detail={connection === "loading" ? "The first observation will appear here." : "Try another feed or clear the filter."} /> : filteredFeed.slice(0, 10).map((event) => <EventRow key={`${event.kind}-${event.id}`} event={event} onSelect={() => { setSelectedEventId(event.id); setSelectedVehicleId(event.vehicleId) }} />)}
           </div>
-        </section>
+          {selectedEvent && <EventInspection event={selectedEvent} />}
+        </section>}
 
-        <section id="vehicles" className="vehicle-layout">
+        {activeView === "vehicles" && <section className="vehicle-layout view-panel">
           <section className="panel vehicle-panel" aria-labelledby="vehicle-heading">
             <div className="section-header compact"><div><p className="section-kicker">Fleet roster</p><h2 id="vehicle-heading">Vehicles in the stream</h2></div><span className="tiny-note">{vehicles.length} observed</span></div>
             <div className="vehicle-list">{vehicles.length === 0 ? <EmptyState title="No vehicles observed" detail="Vehicles appear after the bridge receives telemetry." /> : vehicles.map((vehicle) => <VehicleRow key={vehicle.vehicleId} vehicle={vehicle} selected={selectedVehicleId === vehicle.vehicleId} onSelect={() => setSelectedVehicleId(vehicle.vehicleId)} />)}</div>
@@ -260,7 +300,7 @@ function App() {
             <div className="section-header compact"><div><p className="section-kicker">Inspection</p><h2 id="inspection-heading">{selectedVehicleId || "Select a vehicle"}</h2></div>{selectedVehicle && <StatusBadge label={selectedVehicle.status} tone={statusTone(selectedVehicle.latestReview || selectedVehicle.latestTrusted)} />}</div>
             {selectedVehicle ? <VehicleInspection vehicle={selectedVehicle} events={selectedEvents} /> : <EmptyState title="Choose a vehicle" detail="Use the selector above or a roster row to inspect its telemetry." />}
           </section>
-        </section>
+        </section>}
 
         <footer className="page-footer"><span>StreamGuard dashboard</span><span>Condense remains the classification engine</span><span>Bridge groups use the `dalamaa_` prefix</span></footer>
       </main>
@@ -281,8 +321,11 @@ function SnapshotCard({ variant, event }: { variant: "raw" | "trusted"; event: N
   </article>
 }
 
-function DecisionSpine({ event }: { event: NormalizedEvent | null | undefined }) {
-  return <div className="decision-spine" aria-label="StreamGuard decision trace"><div className="spine-line" /><div className="decision-core"><div className={`decision-icon ${event ? "active" : ""}`}>{event ? <AlertTriangle size={17} /> : <CircleDot size={17} />}</div><span className="decision-label">StreamGuard</span><strong>{event ? event.classification : "Awaiting signal"}</strong><span className="decision-arrow"><ArrowRight size={18} /></span></div><div className="decision-reason">{event ? <><strong>{event.reasonCodes.join(" · ") || "No review reason"}</strong><span>{event.explanation}</span></> : <span>Classification arrives from the Condense Transform.</span>}</div></div>
+function DecisionSpine({ event, hasRaw }: { event: NormalizedEvent | null | undefined; hasRaw: boolean }) {
+  const waitingCopy = hasRaw
+    ? "No unique output matches this vehicle and timestamp yet."
+    : "Select a vehicle with a raw observation to inspect its output match."
+  return <div className="decision-spine" aria-label="StreamGuard decision trace"><div className="spine-line" /><div className="decision-core"><div className={`decision-icon ${event ? "active" : ""}`}>{event?.classification === "TRUSTED" ? <CheckCircle2 size={17} /> : event ? <AlertTriangle size={17} /> : <CircleDot size={17} />}</div><span className="decision-label">StreamGuard</span><strong>{event ? event.classification : "No matched output"}</strong><span className="decision-arrow"><ArrowRight size={18} /></span></div><div className="decision-reason">{event ? <><strong>{event.reasonCodes.join(" · ") || "No review reason"}</strong><span>{event.explanation}</span></> : <span>{waitingCopy}</span>}</div></div>
 }
 
 function DataValue({ label, value }: { label: string; value: string }) {
@@ -314,7 +357,16 @@ function TelemetryChart({ events }: { events: NormalizedEvent[] }) {
 
 function EventRow({ event, onSelect }: { event: NormalizedEvent; onSelect: () => void }) {
   const icon = event.classification === "TRUSTED" ? <CheckCircle2 size={16} /> : event.kind === "historical" ? <History size={16} /> : event.classification === "REVIEW" ? <AlertTriangle size={16} /> : <Radio size={16} />
-  return <button className="event-row" onClick={onSelect}><span className={`event-icon ${statusTone(event)}`}>{icon}</span><span className="event-main"><strong>{event.vehicleId}</strong><span>{event.explanation}</span></span><span className="event-reason">{event.reasonCodes.length ? event.reasonCodes.join(", ") : event.classification}</span><span className="event-time">{formatReceivedAt(event.receivedAt)}</span><ChevronRight size={15} className="event-chevron" /></button>
+  return <button className="event-row" onClick={onSelect}><span className={`event-icon ${statusTone(event)}`}>{icon}</span><span className="event-main"><strong>{event.vehicleId}</strong><span>{eventDescription(event)}</span></span><span className="event-reason">{event.reasonCodes.length ? event.reasonCodes.join(", ") : event.kind === "raw" ? "Raw observation" : event.classification}</span><span className="event-time">{formatReceivedAt(event.receivedAt)}</span><ChevronRight size={15} className="event-chevron" /></button>
+}
+
+function EventInspection({ event }: { event: NormalizedEvent }) {
+  const reason = event.reasonCodes.length
+    ? event.reasonCodes.join(" · ")
+    : event.kind === "raw"
+      ? "No classification attached to raw input"
+      : "No reason attached"
+  return <div className="event-inspection" aria-label="Selected event inspection"><div className="event-inspection-header"><div><p className="section-kicker">Selected event</p><h3>{event.vehicleId}</h3></div><StatusBadge label={event.classification} tone={statusTone(event)} /></div><div className="event-inspection-grid"><div><span>Topic</span><strong>{event.topic}</strong></div><div><span>Lane</span><strong>{event.kind}</strong></div><div><span>Event type</span><strong>{event.eventType}</strong></div><div><span>Reason</span><strong>{reason}</strong></div></div><p className="event-inspection-copy">{eventDescription(event)}</p></div>
 }
 
 function VehicleRow({ vehicle, selected, onSelect }: { vehicle: VehicleSnapshot; selected: boolean; onSelect: () => void }) {
