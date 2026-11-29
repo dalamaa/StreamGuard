@@ -1,0 +1,80 @@
+# Condense Transform deployment
+
+This document describes the Phase 1 deployment gate. The repository has not been connected to the live Kafka cluster by this implementation, so the verification steps below must be performed in Condense before live integration is claimed.
+
+## Application settings
+
+Use these values in Condense:
+
+| Field | Value |
+| --- | --- |
+| Application name | `streamguard-engine` |
+| Image name | `streamguard-engine` |
+| Version | `v1.0.0` |
+| Application type | `Transform` |
+| Description | `Real-time mobility telemetry validation and intelligent event routing.` |
+| Repository workspace | `/home/condense/workspace` |
+| Entry point | Root `Dockerfile` (`python -u main.py`) |
+
+The Dockerfile copies only `config.py`, `engine.py`, `main.py` and the runtime requirements. It does not expose an HTTP or TCP port.
+
+## Environment variables
+
+Set these exact names in the application environment. Supply `KAFKA_PASSWORD` through Condense's secure secret mechanism; never commit it.
+
+| Variable | Default / example | Purpose |
+| --- | --- | --- |
+| `KAFKA_BOOTSTRAP_SERVERS` | `20.219.168.118:9093` | Kafka bootstrap server(s), comma separated |
+| `KAFKA_SECURITY_PROTOCOL` | `SASL_PLAINTEXT` | Kafka security protocol |
+| `KAFKA_SASL_MECHANISM` | `SCRAM-SHA-512` | SASL mechanism |
+| `KAFKA_USERNAME` | `dalamaa` | Kafka username |
+| `KAFKA_PASSWORD` | secure secret | Kafka password |
+| `KAFKA_CONSUMER_GROUP` | `dalamaa_streamguard_v1` | Consumer group |
+| `INPUT_TOPIC` | `dalamaa_test` | Raw input topic |
+| `TRUSTED_TOPIC` | `dalamaa_trusted` | Trusted output topic |
+| `REVIEW_TOPIC` | `dalamaa_review` | Suspicious and notification output topic |
+| `HISTORY_TOPIC` | `dalamaa_history` | Duplicate and delayed output topic |
+| `MAX_PLAUSIBLE_SPEED_KMH` | `180` | Demonstration GPS speed ceiling |
+| `GPS_DISTANCE_TOLERANCE_KM` | `0.05` | Movement below this distance is tolerated |
+| `ANOMALY_CONFIRMATION_COUNT` | `3` | Consecutive abnormal readings to confirm |
+| `ANOMALY_RECOVERY_COUNT` | `2` | Consecutive normal readings to recover |
+| `ENGINE_TEMPERATURE_THRESHOLD_C` | `105` | Demonstration high-temperature threshold |
+| `TYRE_PRESSURE_THRESHOLD_PSI` | `28` | Demonstration low-pressure threshold |
+| `FUEL_ANOMALY_THRESHOLD_PERCENT` | `20` | Demonstration low-fuel threshold |
+| `STATE_EXPIRY_SECONDS` | `3600` | Vehicle state inactivity expiry |
+| `DEDUPLICATION_CACHE_EXPIRY_SECONDS` | `1800` | Fingerprint cache expiry |
+| `MAX_STATE_ENTRIES` | `10000` | Vehicle-state bound; fingerprint bound is 10x this value |
+| `LOG_LEVEL` | `INFO` | Runtime log level |
+| `KAFKA_DELIVERY_TIMEOUT_SECONDS` | `10` | Per-output acknowledgement timeout |
+| `KAFKA_POLL_TIMEOUT_MS` | `1000` | Consumer poll interval |
+
+## Import and deploy
+
+1. Push this repository to the public GitHub repository that will be the submission source of truth.
+2. In Condense, import or clone that repository into `/home/condense/workspace`.
+3. Select the repository root so Condense sees the root `Dockerfile` and `requirements.txt`.
+4. Create the application with the settings above, choose `Transform`, and publish version `v1.0.0`.
+5. Add the environment variables. Enter the real SASL password only through the secure Condense configuration.
+6. Deploy one Transform consumer instance initially.
+7. Confirm startup logs before sending a controlled event.
+
+Expected startup messages include:
+
+```text
+starting StreamGuard Transform input_topic=dalamaa_test consumer_group=dalamaa_streamguard_v1
+StreamGuard Transform started bootstrap_servers=20.219.168.118:9093
+```
+
+The runtime disables automatic offset commits. It waits for every output acknowledgement, flushes the producer, and only then commits the input offset. If any output fails, it stops without committing that input offset. After a restart, previously delivered outputs can be repeated; this is at-least-once behavior, not exactly-once processing.
+
+## Verify topics
+
+Use the Condense topic viewers or Kafka tooling to verify:
+
+1. A valid raw event in `dalamaa_test` produces a `TRUSTED` event in `dalamaa_trusted` with `eventType=TELEMETRY`.
+2. An impossible GPS movement produces `REVIEW` with `GPS_JUMP` in `dalamaa_review`, while `trustedLocation` remains the previous location.
+3. An exact replay produces `DUPLICATE` with `DUPLICATE_EVENT` in `dalamaa_history`.
+4. A delayed timestamp produces `HISTORICAL` with `OUT_OF_ORDER` in `dalamaa_history`.
+5. Three qualifying anomaly observations produce one `INCIDENT_CONFIRMED` notification in `dalamaa_review`; normal observations then produce one `INCIDENT_RECOVERED` after the recovery count.
+
+Record the actual deployment timestamp, application logs, topic evidence and final demonstrated commit SHA in the submission notes. Do not state that live integration succeeded until these checks have actually been observed.
