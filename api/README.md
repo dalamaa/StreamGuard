@@ -8,9 +8,13 @@ From the repository root, with the Kafka password available only to the server p
 
 ```bash
 python3 -m pip install -r api/requirements.txt
-export KAFKA_PASSWORD='your-secure-password'
+read -r -s KAFKA_PASSWORD
+printf '\n'
+export KAFKA_PASSWORD
 uvicorn api.app:app --host 127.0.0.1 --port 8000
 ```
+
+Type the password when prompted; it is not echoed or passed as a command-line argument. In the same terminal, run `unset KAFKA_PASSWORD` after stopping the bridge.
 
 The browser never receives Kafka credentials. Consumer groups are:
 

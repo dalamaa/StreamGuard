@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 import time
 from dataclasses import dataclass
@@ -116,15 +117,16 @@ def _publish(scenarios: Iterable[Scenario], args: argparse.Namespace) -> int:
         LOGGER.error("kafka-python is required unless --dry-run is used")
         return 1
 
-    if not args.password:
-        LOGGER.error("KAFKA_PASSWORD is empty; pass it through the environment")
+    password = args.password or os.getenv("KAFKA_PASSWORD", "")
+    if not password:
+        LOGGER.error("KAFKA_PASSWORD is empty; provide it through the environment")
         return 1
     producer = KafkaProducer(
         bootstrap_servers=args.bootstrap_servers.split(","),
         security_protocol=args.security_protocol,
         sasl_mechanism=args.sasl_mechanism,
         sasl_plain_username=args.username,
-        sasl_plain_password=args.password,
+        sasl_plain_password=password,
         acks="all",
         retries=3,
         value_serializer=lambda value: json.dumps(value, separators=(",", ":")).encode("utf-8"),
@@ -161,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--security-protocol", default="SASL_PLAINTEXT")
     parser.add_argument("--sasl-mechanism", default="SCRAM-SHA-512")
     parser.add_argument("--username", default="dalamaa")
-    parser.add_argument("--password", default="")
+    parser.add_argument("--password", default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     try:

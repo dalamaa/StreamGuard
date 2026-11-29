@@ -24,9 +24,13 @@ Open `http://127.0.0.1:5173`. Demo mode is intentionally visible in the source b
 
 ```bash
 export DASHBOARD_DEMO_MODE=false
-export KAFKA_PASSWORD='your-secure-password'
+read -r -s KAFKA_PASSWORD
+printf '\n'
+export KAFKA_PASSWORD
 uvicorn api.app:app --host 127.0.0.1 --port 8000
 ```
+
+Type the password when prompted; it is not echoed or passed as a command-line argument. In the same terminal, run `unset KAFKA_PASSWORD` after stopping the bridge.
 
 Use `VITE_API_URL` if the bridge runs on another host or port:
 
