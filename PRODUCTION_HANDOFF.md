@@ -172,12 +172,13 @@ or any system-wide restart.
 
 ## Verification record
 
-Verified 2026-11-29 UTC after deployment and a scoped restart of both
-StreamGuard containers:
+Initial deployment verification was completed 2026-11-29 UTC after a scoped
+restart of both StreamGuard containers. The final acceptance run below then
+restarted only the API container so the bounded snapshot could be tested:
 
 - Deployed application source commit: `0735b06e9d301216d0b7fa14f1834da5fb40e1b0`.
-  The final production branch tip is `f16a875aa3b5d688bc234a5e967e98c819ed58ca`
-  and contains this documentation-only verification update.
+  The production branch contains the deployment and documentation updates;
+  `main` and the submitted baseline remain unchanged.
 - Production images: API `sha256:0806a99136a0393623ab29d1e04a9ea10f520738288b54ad60ffcdfd9414013d`; web `sha256:889ce381fcadef7b0feb2bc813c43faaf5e7d779bd83b3d5e1e3c65bb6442d25`.
 - Both containers reported `healthy` after restart. API resource usage was
   approximately 39.5 MiB of 768 MiB and web 4.4 MiB of 256 MiB; CPU was 1.22%
@@ -189,7 +190,7 @@ StreamGuard containers:
   through the read-only mount successfully.
 - A bounded read-only Kafka probe succeeded with `SASL_PLAINTEXT` and
   `SCRAM-SHA-512`; the API health endpoint reported all four dedicated groups
-  as `connected`. No messages were published.
+  as `connected`.
 - No live telemetry was arriving during verification. The API accurately
   reported `dataStatus: demo`, `liveEventCount: 0`, and demo records labelled
   `source: demo`; the snapshot file was absent because no live event had yet
@@ -214,3 +215,43 @@ no Kafka host/password material in the frontend bundle or Docker build
 context. Historical Git commits contain only explicit placeholder password
 examples; history was not rewritten, in accordance with the preservation
 requirement.
+
+### Final controlled acceptance run
+
+The final acceptance run was completed 2026-11-29 UTC using the existing
+Condense deployment `streamguard-live-v101`; Condense was not restarted or
+reconfigured.
+
+- One one-shot producer ran inside `streamguard-public-api` as UID 10001,
+  read the already-mounted secret without printing it, acknowledged 19 input
+  events, and exited. Run tag: `acceptance-20261129190455-e2ab7e139b`; base
+  telemetry timestamp: `1795979095` (fresh for this run). No producer was left
+  running.
+- The public bridge received all 19 raw records and all Condense outputs while
+  the backend was live: 11 trusted, 12 review, and 2 historical. All 44 were
+  tagged `source: live` before the restart and were written to the bounded
+  snapshot.
+- Condense behavior observed through the output topics matched the six
+  scenarios: GPS jump to review, delayed event to history, exact replay to
+  duplicate history, temporary fuel review followed by trusted recovery,
+  persistent fuel/temperature/pressure review with confirmation and recovery
+  notifications, and three trusted normal observations. The output set had 25
+  records and 24 unique `streamguard.eventId` values; the sole repeated ID was
+  the intentional exact duplicate replay.
+- Snapshot metadata before restart showed 44 records with lane counts raw 19,
+  trusted 11, review 12, historical 2, and only `source: live` values.
+- Only `streamguard-public-api` was restarted. After restart, health reported
+  `status: connected`, `dataStatus: captured`, `snapshotEventCount: 44`, and
+  all four dedicated Kafka groups connected. The same run was restored as 44
+  `source: captured` records (`capturedFrom: live`), with zero live and zero
+  demo records; no restored record was presented as current live telemetry.
+- From outside the VPS, the public desktop and mobile frontend requests
+  returned HTTP 200. Public REST health, stats, and the tagged event feed
+  returned the captured state. The public SSE endpoint returned HTTP 200;
+  its long-lived curl check was allowed to time out after the headers, as
+  expected for an open stream.
+- Final post-test resources: API 40.08 MiB of 768 MiB and web 4.418 MiB of
+  256 MiB; host available memory 3.2 GiB, root disk free 36 GiB (51% used),
+  and free swap 902 MiB. Both StreamGuard containers were healthy, Nginx
+  validation passed, and 28 existing application containers remained up or
+  healthy. No unrelated service was restarted or reconfigured.
