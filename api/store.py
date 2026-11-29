@@ -295,9 +295,14 @@ class EventHub:
     def publish(self, kind: str, topic: str, payload: dict[str, Any], source: str = "live") -> dict[str, Any]:
         event = self.store.add(normalize_event(kind=kind, topic=topic, payload=payload, source=source))
         with self._health_lock:
-            self._topic_health[kind]["lastEventAt"] = event["receivedAt"]
-            self._topic_health[kind]["status"] = "demo" if source == "demo" else "connected"
-            self._topic_health[kind]["error"] = None
+            if source == "demo":
+                if self.settings.demo_mode:
+                    self._topic_health[kind]["lastEventAt"] = event["receivedAt"]
+                    self._topic_health[kind]["status"] = "demo"
+            else:
+                self._topic_health[kind]["lastEventAt"] = event["receivedAt"]
+                self._topic_health[kind]["status"] = "connected"
+                self._topic_health[kind]["error"] = None
             subscribers = list(self._subscribers)
         for subscriber in subscribers:
             try:
