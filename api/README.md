@@ -1,6 +1,6 @@
 # StreamGuard dashboard bridge
 
-The bridge is a read-only server-side adapter. It consumes the four existing Kafka topics with independent consumer groups and exposes normalized REST endpoints plus an SSE stream to the browser.
+The bridge is a read-only server-side adapter. It consumes the four existing Kafka topics with independent consumer groups and exposes normalized REST endpoints plus an SSE stream to the browser. It keeps a bounded, server-side snapshot of live records so a restart does not erase the jury-facing view.
 
 ## Live startup
 
@@ -25,7 +25,7 @@ dalamaa_streamguard_dashboard_review
 dalamaa_streamguard_dashboard_historical
 ```
 
-The bridge uses `latest` offsets and does not commit to StreamGuard's `dalamaa_streamguard_v1` group.
+The bridge uses `latest` offsets and does not commit to StreamGuard's `dalamaa_streamguard_v1` group. On restart, persisted records are returned with `source: "captured"` and the UI labels them as previously captured; they are never reported as current live telemetry.
 
 ## Development fixtures
 
@@ -36,11 +36,11 @@ export DASHBOARD_DEMO_MODE=true
 uvicorn api.app:app --host 127.0.0.1 --port 8000
 ```
 
-The API marks every fixture event with `source: "demo"`; the UI renders `DEMO FIXTURES` instead of `LIVE KAFKA`. Simulated observations are never represented as live data.
+The API marks every fixture event with `source: "demo"`; the UI renders `DEMO FIXTURES` instead of live or captured data. Simulated observations are never represented as live Kafka data. Production may enable `DASHBOARD_DEMO_FALLBACK=true`; that fallback stops after the first live event and remains visibly labelled.
 
 ## API contract
 
-- `GET /api/health` — bridge mode, topic health, freshness and consumer group prefix.
+- `GET /api/health` — bridge mode, topic health, data source (`live`, `stale`, `captured`, `demo` or `empty`), freshness and consumer group prefix.
 - `GET /api/stats` — observed raw and output counts.
 - `GET /api/events?kind=all&limit=50` — normalized event records.
 - `GET /api/vehicles` — latest raw/trusted/review/historical record per vehicle.

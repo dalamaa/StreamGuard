@@ -84,6 +84,44 @@ Use the Condense topic viewers or Kafka tooling to verify:
 
 Record the actual deployment timestamp, application logs, topic evidence and final demonstrated commit SHA in the submission notes. Do not state that live integration succeeded until these checks have actually been observed.
 
+## Public dashboard deployment
+
+The public dashboard is deployed separately from the frozen Condense Transform.
+The production branch is based on the submitted commit and adds only the
+dashboard bridge persistence/source labels plus `deploy/` container and proxy
+configuration. It does not rebuild, restart or reconfigure the existing
+Condense application.
+
+The deployment consists of two containers in the isolated Compose project
+`streamguard-public`: a non-root FastAPI bridge on loopback port 8094 and a
+non-root static frontend on loopback port 8093. Host Nginx routes only
+`streamguard.penipex.com` to those ports. The Kafka password is mounted as a
+Docker secret from `/opt/streamguard/secrets/kafka_password`; it is not placed
+in the frontend build or a committed environment file.
+
+The bridge uses these dashboard-only groups:
+
+```text
+dalamaa_streamguard_public_dashboard_raw
+dalamaa_streamguard_public_dashboard_trusted
+dalamaa_streamguard_public_dashboard_review
+dalamaa_streamguard_public_dashboard_historical
+```
+
+The bounded snapshot is stored at `/opt/streamguard/data/` through the named
+volume `streamguard_public_snapshot`. It contains normalized live records only.
+After restart, records are marked `captured`; no record is presented as live
+unless it arrived from Kafka during the current process lifetime. If no live or
+captured records exist, the optional production fallback emits explicitly
+labelled `demo` fixtures until the first live record arrives.
+
+The host Nginx site uses the existing Certbot-managed setup. Provisioning is a
+two-stage operation: first enable an HTTP-only ACME challenge location and
+obtain the certificate with the existing `certbot` installation, then install
+the final HTTPS site and validate with `nginx -t` before a reload. Cloudflare's
+zone-wide SSL mode is not changed; the origin certificate is Let's Encrypt and
+Cloudflare should use Full (strict).
+
 ## Updating the existing Condense application to v1.0.1
 
 After pulling the pushed commit, update the existing `streamguard-engine` application rather than creating a second deployment:

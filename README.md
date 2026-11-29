@@ -130,7 +130,8 @@ npm run dev -- --host 127.0.0.1
 Open `http://127.0.0.1:5173`. The dashboard displays `DEMO FIXTURES` and marks every record as `source: "demo"`; fixture observations are never presented as live Kafka data.
 
 For live Kafka, start the bridge with a hidden terminal prompt. Never pass or
-commit the password:
+commit the password. The Vite development server proxies `/api` to the local
+bridge; the production build uses same-origin relative API paths:
 
 ```bash
 cd /Users/michaeltemmy/PycharmProjects/StreamGuard
@@ -144,7 +145,7 @@ python3 -m uvicorn api.app:app --host 127.0.0.1 --port 8000
 
 The browser receives normalized events over REST and SSE, never Kafka
 credentials. See [api/README.md](api/README.md) for the four independent
-dashboard consumer groups and endpoint contract.
+dashboard consumer groups, durable snapshot behavior and endpoint contract.
 
 The Transform runtime requires Python 3.12 and `kafka-python==2.1.0`:
 
@@ -206,9 +207,9 @@ the scenario run is a controlled functional demonstration.
   output; exactly-once processing is not claimed.
 - Vehicle state and the fingerprint cache are process-local and bounded. A
   restart loses that context, and a long disconnect can let it expire.
-- The dashboard bridge keeps a bounded in-memory event store and starts its
-  independent consumers at the latest offsets. It is an operator view, not a
-  durable historical archive.
+- The dashboard bridge keeps a bounded in-memory view backed by a server-only
+  snapshot volume. Restored records are labelled `captured`, not `live`, and
+  the snapshot is a demonstration continuity layer rather than a full archive.
 - The observed normal scenario included one repeated trusted output ID. The
   engine was intentionally left unchanged; this should be monitored if the
   system moves toward exactly-once requirements.

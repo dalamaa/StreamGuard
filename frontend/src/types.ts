@@ -32,7 +32,7 @@ export interface NormalizedEvent {
   id: string
   kind: EventKind
   topic: string
-  source: "live" | "demo"
+  source: "live" | "captured" | "demo"
   vehicleId: string
   timestamp: number | null
   receivedAt: string
@@ -65,8 +65,14 @@ export interface TopicHealth {
 export interface Health {
   mode: "live" | "demo"
   status: "connecting" | "connected" | "error" | "demo"
+  dataStatus: "live" | "stale" | "captured" | "demo" | "empty"
   topics: Record<string, TopicHealth>
   lastEventAt: string | null
+  liveLastEventAt: string | null
+  capturedLastEventAt: string | null
+  demoLastEventAt: string | null
+  snapshotLoadedAt: string | null
+  snapshotEventCount: number
   consumerGroupPrefix: string
 }
 

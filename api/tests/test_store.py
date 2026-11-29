@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from api.store import EventStore, normalize_event
 
@@ -64,6 +66,37 @@ class DashboardStoreTest(unittest.TestCase):
         self.assertIsNotNone(vehicle)
         self.assertEqual(vehicle["latestTrusted"]["kind"], "trusted")
         self.assertEqual(len(vehicle["recentEvents"]), 2)
+
+    def test_live_snapshot_restores_as_captured_and_excludes_demo_records(self):
+        with TemporaryDirectory() as directory:
+            snapshot = str(Path(directory) / "streamguard-snapshot.json")
+            store = EventStore(max_events=2, snapshot_path=snapshot)
+            store.add(normalize_event(kind="raw", topic="dalamaa_test", payload=telemetry(), source="live"))
+            store.add(normalize_event(kind="review", topic="dalamaa_review", payload=telemetry(), source="demo"))
+
+            restored = EventStore(max_events=2, snapshot_path=snapshot)
+            events = restored.events(kind="all", limit=10)
+
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]["source"], "captured")
+            self.assertEqual(restored.restored_event_count, 1)
+            self.assertEqual(restored.source_counts(), {"live": 0, "captured": 1, "demo": 0})
+
+            restored.add(normalize_event(kind="raw", topic="dalamaa_test", payload=telemetry(timestamp=101), source="live"))
+            restored_again = EventStore(max_events=2, snapshot_path=snapshot)
+            self.assertEqual(len(restored_again.events(kind="raw", limit=10)), 2)
+            self.assertEqual({event["source"] for event in restored_again.events(kind="raw", limit=10)}, {"captured"})
+
+    def test_snapshot_is_bounded_per_event_kind(self):
+        with TemporaryDirectory() as directory:
+            snapshot = str(Path(directory) / "streamguard-snapshot.json")
+            store = EventStore(max_events=2, snapshot_path=snapshot)
+            for timestamp in (100, 101, 102):
+                store.add(normalize_event(kind="raw", topic="dalamaa_test", payload=telemetry(timestamp=timestamp), source="live"))
+
+            restored = EventStore(max_events=2, snapshot_path=snapshot)
+            self.assertEqual(len(restored.events(kind="raw", limit=10)), 2)
+            self.assertEqual(restored.stats()["rawEventCount"], 2)
 
 
 if __name__ == "__main__":

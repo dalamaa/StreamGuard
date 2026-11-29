@@ -84,7 +84,7 @@ def fixture_batch(tick: int) -> list[tuple[str, str, dict[str, Any]]]:
 
 def demo_loop(hub: Any) -> None:
     tick = 0
-    while not hub._stop.is_set():
+    while not hub._stop.is_set() and not hub.has_live_data():
         for kind, topic, payload in fixture_batch(tick):
             hub.publish(kind, topic, payload, source="demo")
         tick += 1

@@ -1,6 +1,6 @@
 import type { EventKind, Health, NormalizedEvent, Stats, VehicleSnapshot } from "./types"
 
-const API_BASE = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "")
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "")
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`)

@@ -18,8 +18,9 @@ suspicious or late data without hiding the evidence.
 - [ ] Repository URL: `https://github.com/dalamaa/StreamGuard.git`
 - [ ] Final `main` commit SHA recorded from `git rev-parse HEAD`.
 - [ ] Condense deployment title recorded as `streamguard-live-v101`.
-- [ ] Dashboard screenshot shows `Live Kafka`, raw versus trusted telemetry,
-  and at least one explainable review reason.
+- [ ] Dashboard screenshot shows the accurate source badge (`Live telemetry`,
+  `Captured snapshot` or `Demo fixtures`), raw versus trusted telemetry, and
+  at least one explainable review reason.
 - [ ] Demo recording follows [docs/demo.md](demo.md) and does not expose a
   Kafka password.
 - [ ] The six controlled scenarios are described with observed routes and
@@ -27,4 +28,5 @@ suspicious or late data without hiding the evidence.
 - [ ] Test output and production frontend build output are retained with the
   submission notes.
 - [ ] Known limitations are disclosed: at-least-once delivery, process-local
-  state, bounded bridge memory and demonstration thresholds.
+  engine state, bounded dashboard snapshot retention and demonstration
+  thresholds.

@@ -1,4 +1,6 @@
 .env
+.env.*
+!.env.example
 .venv/
 venv/
 __pycache__/
@@ -12,3 +14,17 @@ build/
 node_modules/
 *.tsbuildinfo
 .DS_Store
+deploy/secrets/
+deploy/data/
+secrets/
+data/
+*.secret
+*.snapshot
+*.snapshot.json
+*.sqlite
+*.sqlite3
+*.db
+*.pem
+*.key
+*.p12
+*.pfx

@@ -30,7 +30,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="StreamGuard Dashboard Bridge", version="1.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[origin.strip() for origin in settings.cors_origins if origin.strip()],
     allow_credentials=False,
     allow_methods=["GET"],
     allow_headers=["*"],

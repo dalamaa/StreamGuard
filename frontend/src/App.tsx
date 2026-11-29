@@ -113,6 +113,20 @@ function eventDescription(event: NormalizedEvent): string {
     : event.explanation
 }
 
+function sourceLabel(source: NormalizedEvent["source"]): string {
+  if (source === "captured") return "Previously captured"
+  if (source === "demo") return "Demo fixture"
+  return "Live telemetry"
+}
+
+function sourceModeLabel(mode: Health["dataStatus"]): string {
+  if (mode === "captured") return "Captured snapshot"
+  if (mode === "stale") return "Stale live feed"
+  if (mode === "demo") return "Demo fixtures"
+  if (mode === "empty") return "Awaiting telemetry"
+  return "Live telemetry"
+}
+
 function matchedOutput(raw: NormalizedEvent | null | undefined, events: NormalizedEvent[]): NormalizedEvent | null {
   if (!raw || raw.timestamp === null) return null
   const candidates = events.filter((event) => event.kind !== "raw" && event.vehicleId === raw.vehicleId && event.timestamp === raw.timestamp)
@@ -184,7 +198,9 @@ function App() {
     const needle = search.trim().toLowerCase()
     return !needle || event.vehicleId.toLowerCase().includes(needle) || event.reasonCodes.join(" ").toLowerCase().includes(needle)
   })
-  const sourceMode = health?.mode === "demo" ? "demo" : "live"
+  const sourceMode = health?.dataStatus || (health?.mode === "demo" ? "demo" : "empty")
+  const sourceLabelText = sourceModeLabel(sourceMode)
+  const freshnessAt = sourceMode === "captured" ? health?.capturedLastEventAt : health?.liveLastEventAt
   const latestRaw = selectedVehicle?.latestRaw
   const latestTrusted = selectedVehicle?.latestTrusted
   const latestDecision = matchedOutput(latestRaw, selectedEvents)
@@ -216,7 +232,7 @@ function App() {
         </div>
         <div className="sidebar-footer">
           <span>Data source</span>
-          <strong>{sourceMode === "demo" ? "Fixture lane" : "Kafka topics"}</strong>
+          <strong>{sourceMode === "demo" ? "Fixture lane" : sourceMode === "captured" ? "Captured snapshot" : "Kafka topics"}</strong>
         </div>
       </aside>
 
@@ -228,17 +244,26 @@ function App() {
           </div>
           <div className="topbar-actions">
             <div className={`source-pill ${sourceMode}`} role="status" aria-live="polite">
-              {sourceMode === "demo" ? <Info size={14} /> : <Wifi size={14} />}
-              <span>{sourceMode === "demo" ? "Demo fixtures" : "Live Kafka"}</span>
+              {sourceMode === "live" ? <Wifi size={14} /> : sourceMode === "demo" ? <Info size={14} /> : <Clock3 size={14} />}
+              <span>{sourceLabelText}</span>
               <i className="status-dot" />
             </div>
-            <div className="freshness-pill"><Clock3 size={14} /><span>{formatReceivedAt(health?.lastEventAt || null)}</span></div>
+            <div className="freshness-pill"><Clock3 size={14} /><span>{formatReceivedAt(freshnessAt || null)}</span></div>
             <button className="icon-button" onClick={() => void refresh()} aria-label="Refresh dashboard" title="Refresh dashboard"><RefreshCw size={17} /></button>
           </div>
         </header>
 
         {sourceMode === "demo" && (
-          <div className="demo-banner"><Info size={16} /><span><strong>DEMO FIXTURES</strong> — synthetic observations are shown for development. Switch off `DASHBOARD_DEMO_MODE` for live Kafka.</span></div>
+          <div className="demo-banner demo"><Info size={16} /><span><strong>DEMO FIXTURES</strong> — synthetic observations are shown for continuity. They are not Kafka telemetry.</span></div>
+        )}
+        {sourceMode === "captured" && (
+          <div className="demo-banner captured"><History size={16} /><span><strong>CAPTURED SNAPSHOT</strong> — previously observed telemetry is retained locally because no current live event has arrived. Freshness is based on the original receipt time.</span></div>
+        )}
+        {sourceMode === "stale" && (
+          <div className="demo-banner stale"><Clock3 size={16} /><span><strong>STALE LIVE FEED</strong> — Kafka consumers are connected, but the last live telemetry is older than the freshness threshold.</span></div>
+        )}
+        {sourceMode === "empty" && (
+          <div className="demo-banner empty"><Info size={16} /><span><strong>AWAITING TELEMETRY</strong> — the bridge is ready, but no live or previously captured records are available yet.</span></div>
         )}
         {error && (
           <div className="error-banner"><WifiOff size={16} /><span>{error}. Start the bridge or check its server-side Kafka connection.</span></div>
@@ -317,7 +342,7 @@ function SnapshotCard({ variant, event }: { variant: "raw" | "trusted"; event: N
   const trustedLocation = event?.trustedLocation || (payload?.location as LocationPoint | undefined)
   return <article className={`snapshot-card ${variant}`}>
     <div className="snapshot-header"><div className="snapshot-title"><span className="snapshot-mark">{variant === "raw" ? <Radio size={15} /> : <ShieldCheck size={15} />}</span><div><span className="snapshot-kicker">{variant === "raw" ? "Input observation" : "Safe current state"}</span><h3>{variant === "raw" ? "Raw telemetry" : "Trusted telemetry"}</h3></div></div><StatusBadge label={event?.classification || "WAITING"} tone={variant === "raw" ? "raw" : "trusted"} /></div>
-    {event ? <><div className="snapshot-location"><MapPin size={14} /><span>{locationText(trustedLocation)}</span><span className="timestamp">{formatTimestamp(event.timestamp)}</span></div><div className="snapshot-values"><DataValue label="Speed" value={`${formatNumber(payloadValue(payload, "speed"), 0)} km/h`} /><DataValue label="Fuel" value={`${formatNumber(payloadValue(payload, "fuelLevel"), 0)}%`} /><DataValue label="Engine" value={`${formatNumber(payloadValue(payload, "engineTemp"), 0)}°C`} /><DataValue label="RPM" value={formatNumber(payloadValue(payload, "rpm"), 0)} /></div><div className="snapshot-footer"><span>{variant === "raw" ? "Received" : "Last accepted"} {formatReceivedAt(event.receivedAt)}</span><code>{event.id.slice(0, 18)}</code></div></> : <EmptyState title={variant === "raw" ? "Waiting for raw input" : "No trusted state yet"} detail={variant === "raw" ? "The bridge has not observed this vehicle." : "A trusted output will appear after classification."} compact />}
+    {event ? <><div className="snapshot-location"><MapPin size={14} /><span>{locationText(trustedLocation)}</span><span className="timestamp">{formatTimestamp(event.timestamp)}</span></div><div className="snapshot-values"><DataValue label="Speed" value={`${formatNumber(payloadValue(payload, "speed"), 0)} km/h`} /><DataValue label="Fuel" value={`${formatNumber(payloadValue(payload, "fuelLevel"), 0)}%`} /><DataValue label="Engine" value={`${formatNumber(payloadValue(payload, "engineTemp"), 0)}°C`} /><DataValue label="RPM" value={formatNumber(payloadValue(payload, "rpm"), 0)} /></div><div className="snapshot-footer"><span>{sourceLabel(event.source)} · {variant === "raw" ? "Received" : "Last accepted"} {formatReceivedAt(event.receivedAt)}</span><code>{event.id.slice(0, 18)}</code></div></> : <EmptyState title={variant === "raw" ? "Waiting for raw input" : "No trusted state yet"} detail={variant === "raw" ? "The bridge has not observed this vehicle." : "A trusted output will appear after classification."} compact />}
   </article>
 }
 
@@ -357,7 +382,7 @@ function TelemetryChart({ events }: { events: NormalizedEvent[] }) {
 
 function EventRow({ event, onSelect }: { event: NormalizedEvent; onSelect: () => void }) {
   const icon = event.classification === "TRUSTED" ? <CheckCircle2 size={16} /> : event.kind === "historical" ? <History size={16} /> : event.classification === "REVIEW" ? <AlertTriangle size={16} /> : <Radio size={16} />
-  return <button className="event-row" onClick={onSelect}><span className={`event-icon ${statusTone(event)}`}>{icon}</span><span className="event-main"><strong>{event.vehicleId}</strong><span>{eventDescription(event)}</span></span><span className="event-reason">{event.reasonCodes.length ? event.reasonCodes.join(", ") : event.kind === "raw" ? "Raw observation" : event.classification}</span><span className="event-time">{formatReceivedAt(event.receivedAt)}</span><ChevronRight size={15} className="event-chevron" /></button>
+  return <button className="event-row" onClick={onSelect}><span className={`event-icon ${statusTone(event)}`}>{icon}</span><span className="event-main"><strong>{event.vehicleId}</strong><span>{eventDescription(event)}</span><span className={`event-source-label ${event.source}`}>{sourceLabel(event.source)}</span></span><span className="event-reason">{event.reasonCodes.length ? event.reasonCodes.join(", ") : event.kind === "raw" ? "Raw observation" : event.classification}</span><span className="event-time">{formatReceivedAt(event.receivedAt)}</span><ChevronRight size={15} className="event-chevron" /></button>
 }
 
 function EventInspection({ event }: { event: NormalizedEvent }) {
@@ -366,7 +391,7 @@ function EventInspection({ event }: { event: NormalizedEvent }) {
     : event.kind === "raw"
       ? "No classification attached to raw input"
       : "No reason attached"
-  return <div className="event-inspection" aria-label="Selected event inspection"><div className="event-inspection-header"><div><p className="section-kicker">Selected event</p><h3>{event.vehicleId}</h3></div><StatusBadge label={event.classification} tone={statusTone(event)} /></div><div className="event-inspection-grid"><div><span>Topic</span><strong>{event.topic}</strong></div><div><span>Lane</span><strong>{event.kind}</strong></div><div><span>Event type</span><strong>{event.eventType}</strong></div><div><span>Reason</span><strong>{reason}</strong></div></div><p className="event-inspection-copy">{eventDescription(event)}</p></div>
+  return <div className="event-inspection" aria-label="Selected event inspection"><div className="event-inspection-header"><div><p className="section-kicker">Selected event</p><h3>{event.vehicleId}</h3></div><StatusBadge label={event.classification} tone={statusTone(event)} /></div><div className="event-inspection-grid"><div><span>Topic</span><strong>{event.topic}</strong></div><div><span>Lane</span><strong>{event.kind}</strong></div><div><span>Source</span><strong>{sourceLabel(event.source)}</strong></div><div><span>Event type</span><strong>{event.eventType}</strong></div><div><span>Reason</span><strong>{reason}</strong></div></div><p className="event-inspection-copy">{eventDescription(event)}</p></div>
 }
 
 function VehicleRow({ vehicle, selected, onSelect }: { vehicle: VehicleSnapshot; selected: boolean; onSelect: () => void }) {

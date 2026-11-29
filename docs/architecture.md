@@ -9,12 +9,23 @@ flowchart LR
     T --> V[(dalamaa_trusted)]
     T --> R[(dalamaa_review)]
     T --> H[(dalamaa_history)]
-    V --> C[Future API / web interface]
+    V --> C[Read-only dashboard bridge]
     R --> C
     H --> C
+    C --> P[(Bounded server-only snapshot)]
+    C --> U[React dashboard + REST/SSE]
 ```
 
 The Transform is the only component that owns validation, vehicle state, duplicate detection, out-of-order protection, GPS consistency checks, anomaly confirmation and routing. The dashboard bridge and frontend consume the output topics; they must not reimplement these decisions.
+
+The public dashboard bridge uses four independent read-only consumer groups. It
+does not publish to Kafka and does not use the Transform's
+`dalamaa_streamguard_v1` group. Live normalized records are retained in a
+bounded server-only snapshot volume. When the bridge restarts, those records
+are loaded with `source: "captured"`; they remain useful for inspection but are
+never represented as current live telemetry. Synthetic fallback records use
+`source: "demo"` and are visibly labelled in the UI. Health reports the Kafka
+connection separately from the freshness and provenance of displayed data.
 
 ## Engine boundaries
 
