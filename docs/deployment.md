@@ -18,6 +18,8 @@ Use these values in Condense:
 
 The Dockerfile copies only `config.py`, `engine.py`, `main.py` and the runtime requirements. It does not expose an HTTP or TCP port.
 
+The Docker build installs `kafka-python==2.1.0` through the organizers' recommended Tsinghua PyPI mirror (`https://pypi.tuna.tsinghua.edu.cn/simple`). This is intentional: direct `pypi.org` downloads repeatedly timed out during the Condense build, while the mirror completed the dependency installation.
+
 ## Environment variables
 
 Set these exact names in the application environment. Supply `KAFKA_PASSWORD` through Condense's secure secret mechanism; never commit it.
@@ -78,3 +80,17 @@ Use the Condense topic viewers or Kafka tooling to verify:
 5. Three qualifying anomaly observations produce one `INCIDENT_CONFIRMED` notification in `dalamaa_review`; normal observations then produce one `INCIDENT_RECOVERED` after the recovery count.
 
 Record the actual deployment timestamp, application logs, topic evidence and final demonstrated commit SHA in the submission notes. Do not state that live integration succeeded until these checks have actually been observed.
+
+## Updating the existing Condense application to v1.0.1
+
+After pulling the pushed commit, update the existing `streamguard-engine` application rather than creating a second deployment:
+
+1. In Condense, refresh or re-import the repository at the new commit.
+2. Keep the application type, Kafka credentials, topic names and environment variables unchanged.
+3. Rebuild the root Dockerfile. Confirm the build log uses `pypi.tuna.tsinghua.edu.cn/simple` for dependency installation.
+4. Publish image/application version `v1.0.1`.
+5. Restart or redeploy the existing Transform with one consumer instance.
+6. Send one controlled telemetry event and verify a delivery acknowledgement followed by `input_offset_committed` in the logs.
+7. Confirm `dalamaa_trusted`, `dalamaa_review` and `dalamaa_history` behavior remains unchanged.
+
+The offset commit compatibility fix uses the kafka-python 2.1.0 constructor shape `OffsetAndMetadata(offset, "", -1)`. Output delivery is still acknowledged and flushed before the input offset is committed. This remains at-least-once processing; it does not claim exactly-once semantics.

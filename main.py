@@ -92,6 +92,18 @@ def _publish_result(result: ProcessResult, producer: Any, settings: Settings, me
     )
 
 
+def _commit_input_offset(consumer: Any, message: Any) -> None:
+    """Commit one input offset using kafka-python 2.1.x's full tuple shape."""
+
+    from kafka.structs import OffsetAndMetadata, TopicPartition
+
+    tp = TopicPartition(message.topic, message.partition)
+    # kafka-python==2.1.0 requires (offset, metadata, leader_epoch). The
+    # broker does not provide a metadata value here and -1 means unknown
+    # leader epoch, so the input offset is represented explicitly and safely.
+    consumer.commit(offsets={tp: OffsetAndMetadata(message.offset + 1, "", -1)})
+
+
 def run() -> int:
     global _STOP
     settings = Settings.from_env()
@@ -139,10 +151,7 @@ def run() -> int:
                         )
                         return 1
 
-                    from kafka.structs import OffsetAndMetadata, TopicPartition
-
-                    tp = TopicPartition(message.topic, message.partition)
-                    consumer.commit(offsets={tp: OffsetAndMetadata(message.offset + 1, None)})
+                    _commit_input_offset(consumer, message)
                     LOGGER.info(
                         "input_offset_committed topic=%s partition=%s offset=%s",
                         message.topic,

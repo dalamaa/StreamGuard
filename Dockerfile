@@ -6,7 +6,8 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt \
+# The organizers' mirror avoids repeated pypi.org timeouts during Condense builds.
+RUN pip install --no-cache-dir --index-url https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt \
     && useradd --create-home --uid 10001 streamguard
 
 COPY config.py engine.py main.py ./
