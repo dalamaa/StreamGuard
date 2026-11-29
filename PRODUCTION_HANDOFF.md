@@ -132,7 +132,15 @@ The bounded snapshot is stored at:
 Back it up using a root-readable destination outside the repository. Do not
 place backups in the Git worktree or print them to logs. The snapshot is an
 operator continuity aid, not an unlimited archive and may contain telemetry
-payloads.
+payloads. For example:
+
+```bash
+sudo -n install -d -m 700 /var/backups/streamguard
+sudo -n cp --preserve=mode,ownership,timestamps \
+  /opt/streamguard/data/streamguard-snapshot.json \
+  "/var/backups/streamguard/streamguard-snapshot-$(date -u +%Y%m%dT%H%M%SZ).json"
+sudo -n chmod 600 /var/backups/streamguard/streamguard-snapshot-*.json
+```
 
 ## Rollback
 
@@ -164,6 +172,43 @@ or any system-wide restart.
 
 ## Verification record
 
-This section is completed after deployment with the final branch commit, image
-digests, container health, resource usage, certificate expiry, public HTTPS
-checks, SSE checks, Kafka health, and before/after health of unrelated services.
+Verified 2026-11-29 UTC after deployment and a scoped restart of both
+StreamGuard containers:
+
+- Deployed branch commit: `0735b06e9d301216d0b7fa14f1834da5fb40e1b0`.
+- Production images: API `sha256:0806a99136a0393623ab29d1e04a9ea10f520738288b54ad60ffcdfd9414013d`; web `sha256:889ce381fcadef7b0feb2bc813c43faaf5e7d779bd83b3d5e1e3c65bb6442d25`.
+- Both containers reported `healthy` after restart. API resource usage was
+  approximately 39.5 MiB of 768 MiB and web 4.4 MiB of 256 MiB; CPU was 1.22%
+  and 0.00% at measurement time.
+- The server had 3.2 GiB available memory, 36 GiB free on the 72 GiB root disk
+  (51% used), and 923 MiB free swap at measurement time.
+- The secret was verified without reading its contents: regular file,
+  `root:10001`, mode `0640`, 32 bytes on the host; the non-root backend read it
+  through the read-only mount successfully.
+- A bounded read-only Kafka probe succeeded with `SASL_PLAINTEXT` and
+  `SCRAM-SHA-512`; the API health endpoint reported all four dedicated groups
+  as `connected`. No messages were published.
+- No live telemetry was arriving during verification. The API accurately
+  reported `dataStatus: demo`, `liveEventCount: 0`, and demo records labelled
+  `source: demo`; the snapshot file was absent because no live event had yet
+  been captured. The bounded snapshot volume is mounted and ready for genuine
+  live records, which will restore as `captured` after restart.
+- External checks from outside the VPS returned HTTPS `200`, REST health,
+  stats, events, and vehicles responses, `405` for a write attempt to
+  `/api/events`, and a streaming SSE response. Desktop and mobile user-agent
+  checks both returned the production frontend. SSE and proxy buffering were
+  verified through the public Cloudflare path.
+- `nginx -t` succeeded; the certificate is the dedicated Let's Encrypt
+  certificate at `/etc/letsencrypt/live/streamguard.penipex.com/`, valid through
+  2027-02-27, with the existing renewal timer. Internal ports 8093 and 8094
+  listen on loopback only.
+- Existing Condense/Penipex/infra containers remained up/healthy in the
+  post-deployment check. No operating-system, Docker, Nginx package, reboot,
+  global Docker restart, prune, or unrelated Compose operation was performed.
+
+Repository audit verified the required documentation files, clean tracked
+credential patterns, no tracked private keys or actual environment files, and
+no Kafka host/password material in the frontend bundle or Docker build
+context. Historical Git commits contain only explicit placeholder password
+examples; history was not rewritten, in accordance with the preservation
+requirement.
