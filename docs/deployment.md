@@ -1,6 +1,9 @@
 # Condense Transform deployment
 
-This document describes the Phase 1 deployment gate. The repository has not been connected to the live Kafka cluster by this implementation, so the verification steps below must be performed in Condense before live integration is claimed.
+The StreamGuard Transform is running in Condense under deployment title
+`streamguard-live-v101`. The six controlled scenarios were verified against the
+live deployment through the read-only dashboard bridge. Phase 4 freezes the
+engine and does not rebuild or redeploy Condense.
 
 ## Application settings
 
@@ -10,7 +13,7 @@ Use these values in Condense:
 | --- | --- |
 | Application name | `streamguard-engine` |
 | Image name | `streamguard-engine` |
-| Version | `v1.0.0` |
+| Version | `v1.0.1` |
 | Application type | `Transform` |
 | Description | `Real-time mobility telemetry validation and intelligent event routing.` |
 | Repository workspace | `/home/condense/workspace` |
@@ -50,12 +53,12 @@ Set these exact names in the application environment. Supply `KAFKA_PASSWORD` th
 | `KAFKA_DELIVERY_TIMEOUT_SECONDS` | `10` | Per-output acknowledgement timeout |
 | `KAFKA_POLL_TIMEOUT_MS` | `1000` | Consumer poll interval |
 
-## Import and deploy
+## Import and deploy (reference procedure)
 
 1. Push this repository to the public GitHub repository that will be the submission source of truth.
 2. In Condense, import or clone that repository into `/home/condense/workspace`.
 3. Select the repository root so Condense sees the root `Dockerfile` and `requirements.txt`.
-4. Create the application with the settings above, choose `Transform`, and publish version `v1.0.0`.
+4. Create the application with the settings above, choose `Transform`, and publish version `v1.0.1`.
 5. Add the environment variables. Enter the real SASL password only through the secure Condense configuration.
 6. Deploy one Transform consumer instance initially.
 7. Confirm startup logs before sending a controlled event.

@@ -37,7 +37,7 @@ code, .metric-value, .data-value strong, .timestamp, .event-reason, .event-time,
 
 .skip-link { position: fixed; left: 16px; top: -100px; z-index: 20; padding: 10px 14px; color: #fff; background: var(--ink); border-radius: 4px; text-decoration: none; }
 .skip-link:focus { top: 16px; }
-.app-shell { min-height: 100vh; display: flex; }
+.app-shell { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
 .sidebar { position: sticky; top: 0; align-self: flex-start; width: 248px; height: 100vh; padding: 28px 18px 18px; color: #dce8f4; background: var(--ink); display: flex; flex-direction: column; }
 .brand-lockup { display: flex; align-items: center; gap: 11px; padding: 0 10px 34px; }
 .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; color: #9de8da; background: rgba(11, 168, 138, 0.16); border: 1px solid rgba(157, 232, 218, 0.25); border-radius: 7px; }
@@ -62,7 +62,7 @@ code, .metric-value, .data-value strong, .timestamp, .event-reason, .event-time,
 .sidebar-footer span { padding: 0 0 4px; }
 .sidebar-footer strong { color: #aec0d2; font-size: 12px; font-weight: 500; }
 
-.main-content { width: min(100%, 1440px); padding: 30px 42px 34px; margin: 0 auto; }
+.main-content { width: min(100%, 1440px); min-width: 0; padding: 30px 42px 34px; margin: 0; }
 .topbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 25px; }
 .eyebrow, .section-kicker { margin: 0 0 7px; color: var(--blue); font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
 h1, h2, h3, p { margin-top: 0; }
@@ -234,6 +234,7 @@ select { height: 34px; padding: 0 28px 0 9px; color: var(--ink); background: #fb
 .page-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 25px; color: #93a4b5; font-size: 10px; }
 
 @media (max-width: 1120px) {
+  .app-shell { grid-template-columns: 214px minmax(0, 1fr); }
   .main-content { padding-inline: 25px; }
   .sidebar { width: 214px; }
   .trust-grid { grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr); }

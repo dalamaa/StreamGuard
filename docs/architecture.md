@@ -14,7 +14,7 @@ flowchart LR
     H --> C
 ```
 
-The Transform is the only component that owns validation, vehicle state, duplicate detection, out-of-order protection, GPS consistency checks, anomaly confirmation and routing. A future API or frontend must consume the output topics; it must not reimplement these decisions.
+The Transform is the only component that owns validation, vehicle state, duplicate detection, out-of-order protection, GPS consistency checks, anomaly confirmation and routing. The dashboard bridge and frontend consume the output topics; they must not reimplement these decisions.
 
 ## Engine boundaries
 
