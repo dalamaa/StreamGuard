@@ -175,7 +175,9 @@ or any system-wide restart.
 Verified 2026-11-29 UTC after deployment and a scoped restart of both
 StreamGuard containers:
 
-- Deployed branch commit: `0735b06e9d301216d0b7fa14f1834da5fb40e1b0`.
+- Deployed application source commit: `0735b06e9d301216d0b7fa14f1834da5fb40e1b0`.
+  The final production branch tip is `f16a875aa3b5d688bc234a5e967e98c819ed58ca`
+  and contains this documentation-only verification update.
 - Production images: API `sha256:0806a99136a0393623ab29d1e04a9ea10f520738288b54ad60ffcdfd9414013d`; web `sha256:889ce381fcadef7b0feb2bc813c43faaf5e7d779bd83b3d5e1e3c65bb6442d25`.
 - Both containers reported `healthy` after restart. API resource usage was
   approximately 39.5 MiB of 768 MiB and web 4.4 MiB of 256 MiB; CPU was 1.22%
