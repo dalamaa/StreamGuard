@@ -95,9 +95,12 @@ Condense application.
 The deployment consists of two containers in the isolated Compose project
 `streamguard-public`: a non-root FastAPI bridge on loopback port 8094 and a
 non-root static frontend on loopback port 8093. Host Nginx routes only
-`streamguard.penipex.com` to those ports. The Kafka password is mounted as a
-Docker secret from `/opt/streamguard/secrets/kafka_password`; it is not placed
-in the frontend build or a committed environment file.
+`streamguard.penipex.com` to those ports. The Kafka password is bind-mounted
+read-only from `/opt/streamguard/secrets/kafka_password` to
+`/run/secrets/streamguard_kafka_password`. The host file is `root:10001` with
+mode `0640`; only the backend's non-root UID/GID 10001 can read it in the
+container. It is not placed in the frontend build or a committed environment
+file.
 
 The bridge uses these dashboard-only groups:
 

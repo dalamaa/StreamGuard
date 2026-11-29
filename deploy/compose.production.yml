@@ -27,14 +27,14 @@ services:
       DASHBOARD_CORS_ORIGINS: ""
       DASHBOARD_API_HOST: "0.0.0.0"
       DASHBOARD_API_PORT: "8000"
-    secrets:
-      - source: streamguard_kafka_password
-        target: streamguard_kafka_password
-        uid: "10001"
-        gid: "10001"
-        mode: 0440
+    group_add:
+      - "10001"
     volumes:
       - streamguard_snapshot:/data
+      - type: bind
+        source: /opt/streamguard/secrets/kafka_password
+        target: /run/secrets/streamguard_kafka_password
+        read_only: true
     ports:
       - "127.0.0.1:8094:8000"
     networks:
@@ -95,10 +95,6 @@ services:
       options:
         max-size: "5m"
         max-file: "3"
-
-secrets:
-  streamguard_kafka_password:
-    file: /opt/streamguard/secrets/kafka_password
 
 volumes:
   streamguard_snapshot:

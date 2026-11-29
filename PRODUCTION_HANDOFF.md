@@ -53,13 +53,13 @@ password, does not put it in the command line, and does not write it to shell
 history or application logs:
 
 ```bash
-ssh -tt ovh 'umask 077; read -r -s -p "Kafka password: " KAFKA_PASSWORD; printf "\n"; if [ -z "$KAFKA_PASSWORD" ]; then echo "Password cannot be empty" >&2; exit 1; fi; sudo -n install -d -m 700 -o root -g root /opt/streamguard/secrets; printf "%s" "$KAFKA_PASSWORD" | sudo -n tee /opt/streamguard/secrets/kafka_password >/dev/null; sudo -n chmod 600 /opt/streamguard/secrets/kafka_password; unset KAFKA_PASSWORD'
+ssh -tt ovh 'umask 077; read -r -s -p "Kafka password: " KAFKA_PASSWORD; printf "\n"; if [ -z "$KAFKA_PASSWORD" ]; then echo "Password cannot be empty" >&2; exit 1; fi; sudo -n install -d -m 700 -o root -g root /opt/streamguard/secrets; printf "%s" "$KAFKA_PASSWORD" | sudo -n tee /opt/streamguard/secrets/kafka_password >/dev/null; sudo -n chown root:10001 /opt/streamguard/secrets/kafka_password; sudo -n chmod 640 /opt/streamguard/secrets/kafka_password; unset KAFKA_PASSWORD'
 ```
 
-The Compose file mounts that root-owned file as
-`/run/secrets/streamguard_kafka_password`. Docker exposes the mounted secret as
-read-only to the non-root backend process (UID 10001). Verify readability
-without printing its contents:
+The Compose file bind-mounts that root-owned, group-readable file read-only as
+`/run/secrets/streamguard_kafka_password`. Only the backend's dedicated numeric
+group (GID 10001) can read it in the container. Verify readability without
+printing its contents:
 
 ```bash
 ssh ovh 'docker exec -u 10001 streamguard-public-api sh -c "test -r /run/secrets/streamguard_kafka_password && test \"\$(wc -c < /run/secrets/streamguard_kafka_password)\" -gt 0"'
