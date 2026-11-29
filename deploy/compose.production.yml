@@ -28,7 +28,11 @@ services:
       DASHBOARD_API_HOST: "0.0.0.0"
       DASHBOARD_API_PORT: "8000"
     secrets:
-      - streamguard_kafka_password
+      - source: streamguard_kafka_password
+        target: streamguard_kafka_password
+        uid: "10001"
+        gid: "10001"
+        mode: 0440
     volumes:
       - streamguard_snapshot:/data
     ports:
